@@ -1,5 +1,7 @@
 # HPC IO Scheduler — FIAC
 
+[![Python CI](https://github.com/v0ntr3n/hpc_io_scheduler/actions/workflows/ci.yml/badge.svg)](https://github.com/v0ntr3n/hpc_io_scheduler/actions/workflows/ci.yml)
+
 **Forecast-Infor
 med Adaptive Control** for HPC job I/O schedu
 ling on MIT Supercloud.
