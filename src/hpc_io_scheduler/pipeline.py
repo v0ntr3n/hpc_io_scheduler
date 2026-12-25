@@ -140,14 +140,68 @@ def main_backtest() -> None:
     )
 
 
-def main_serve() -> None:
-    raise NotImplementedError("Wire to scripts/serve.py")
+def main_serve(argv: list[str] | None = None) -> None:
+    """Serve CLI entry point delegating argument parsing and bundle checks."""
+    import argparse
+    import sys
+
+    ap = argparse.ArgumentParser(prog="hpc-serve")
+    ap.add_argument("--artifact-dir", default=None)
+    ap.add_argument("--config", default=None)
+    ap.add_argument("--host", default="0.0.0.0")
+    ap.add_argument("--port", type=int, default=8000)
+    args = ap.parse_args(argv)
+
+    cfg = Config.from_yaml(args.config) if args.config else Config()
+    artifact_dir = Path(args.artifact_dir or cfg.artifact_dir)
+    if not artifact_dir.is_dir():
+        print(
+            f"Error: artifact directory not found: {artifact_dir}. Run 'hpc-train' first.",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+
+    models_dir = artifact_dir / "models"
+    guardrail_cfg = artifact_dir / "guardrail_config.json"
+    if not models_dir.is_dir() or not guardrail_cfg.is_file():
+        print(
+            f"Error: missing model artifacts in {artifact_dir} "
+            f"(expected 'models/' and 'guardrail_config.json'). Run 'hpc-train' first.",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+
+    print(f"Loading bundle from {artifact_dir} on device={cfg_device()}")
+    print(json.dumps({
+        "status": "skeleton",
+        "next": "wire FastAPI app with POST /decide endpoint",
+        "artifact_dir": str(artifact_dir),
+        "host": args.host,
+        "port": args.port,
+    }, indent=2))
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Dispatch CLI subcommands: train, backtest, or serve."""
+    import sys
+
+    args = list(sys.argv[1:] if argv is None else argv)
+    cmd = args[0] if args else None
+    rest = args[1:]
+
+    if cmd == "train":
+        main_train()
+    elif cmd == "backtest":
+        main_backtest()
+    elif cmd == "serve":
+        main_serve(rest)
+    else:
+        print(
+            "Usage: python -m hpc_io_scheduler.pipeline [train|backtest|serve]",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
 
 
 if __name__ == "__main__":
-    import sys
-
-    if len(sys.argv) > 1 and sys.argv[1] == "train":
-        main_train()
-    else:
-        print("Usage: python -m hpc_io_scheduler.pipeline [train|backtest|serve]")
+    main()
