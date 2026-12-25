@@ -94,7 +94,9 @@ class NBeatsProbabilistic(nn.Module):
             for _ in range(n_blocks)
         ])
         self.basis_len_f = theta_dim
-        self.theta_fc = nn.Linear(theta_dim * 2, theta_dim * 2)
+        self.backcast_proj = nn.Linear(theta_dim, theta_dim * 2)
+        self.theta_fc = nn.Linear(theta_dim * pred_len, pred_len * n_features)
+        self.log_std_fc = nn.Linear(theta_dim * pred_len, pred_len * n_targets)
 
     def _basis(self, theta: torch.Tensor, length: int) -> torch.Tensor:
         b, t = theta.shape
@@ -108,13 +110,13 @@ class NBeatsProbabilistic(nn.Module):
         sum_f = torch.zeros(b, self.basis_len_f * self.pred_len, device=x.device)
         for blk in self.blocks:
             tb, tf = blk(residual)
-            bc = self._basis(tb, L)
+            bc = self.backcast_proj(tb)
             fc = self._basis(tf, self.pred_len)
             residual = residual - bc
             sum_f = sum_f + fc
         f = self.theta_fc(sum_f).view(b, self.pred_len, self.n_features)
         mean = f[:, :, [self.bw_idx, self.rpc_idx]]
-        log_std = mean.detach() * 0.1
+        log_std = self.log_std_fc(sum_f).view(b, self.pred_len, self.n_targets)
         std = torch.clamp(torch.exp(log_std), 1e-3, 1e5)
         return mean, std
 

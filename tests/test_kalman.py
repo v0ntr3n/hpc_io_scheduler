@@ -9,8 +9,10 @@ from hpc_io_scheduler.guardrail.kalman import KalmanResidual, run_causal_kf
 
 def test_kf_state_update_monotone():
     kf = KalmanResidual(sigma_w2=1e-4, sigma_v2=1e-2, P0=1.0)
+    p_prior = kf.P + kf.sw
     r, P, nis = kf.update(0.5)
-    assert r == pytest.approx(0.5 * kf.P / (kf.P + kf.sv), rel=1e-6)
+    assert r == pytest.approx(0.5 * p_prior / (p_prior + kf.sv), rel=1e-6)
+    assert P < p_prior
     assert 0.0 <= nis
 
 
